@@ -9,6 +9,8 @@ import { IssuePage } from './pages/IssuePage';
 import { BoardPage } from './pages/BoardPage';
 import { TeamsPage } from './pages/TeamsPage';
 import { ProjectsPage } from './pages/ProjectsPage';
+import { ProjectPage } from './pages/ProjectPage';
+import { CyclePage } from './pages/CyclePage';
 import { Layout } from './components/Layout';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -68,6 +70,8 @@ function AppRoutes() {
         <Route path="board" element={<BoardPage />} />
         <Route path="teams" element={<TeamsPage />} />
         <Route path="projects" element={<ProjectsPage />} />
+        <Route path="projects/:id" element={<ProjectPage />} />
+        <Route path="cycles/:id" element={<CyclePage />} />
       </Route>
     </Routes>
   );
