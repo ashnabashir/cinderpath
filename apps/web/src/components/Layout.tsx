@@ -70,6 +70,22 @@ export function Layout() {
             >
               Projects
             </Link>
+            <Link
+              to="/activity"
+              className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+                isActive('/activity') ? 'bg-surface-elevated text-text-primary' : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              Activity
+            </Link>
+            <Link
+              to="/notifications"
+              className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+                isActive('/notifications') ? 'bg-surface-elevated text-text-primary' : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              Notifications
+            </Link>
           </nav>
         </div>
         <div className="ml-auto flex items-center gap-3">
