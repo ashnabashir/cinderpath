@@ -46,7 +46,7 @@ export async function authRoutes(fastify: FastifyInstance) {
     return { user: { id: user.id, email: user.email, name: user.name } };
   });
 
-  fastify.post('/auth/logout', async (request, reply) => {
+  fastify.post('/auth/logout', async (request) => {
     await request.session.destroy();
     return { success: true };
   });

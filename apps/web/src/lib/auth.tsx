@@ -10,8 +10,8 @@ interface AuthUser extends User {
 interface AuthContextType {
   user: AuthUser | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, name: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<{ user: User }>;
+  register: (email: string, password: string, name: string) => Promise<{ user: User }>;
   logout: () => Promise<void>;
   selectWorkspace: (workspaceId: string) => Promise<void>;
 }

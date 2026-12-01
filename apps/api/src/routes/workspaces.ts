@@ -12,7 +12,9 @@ export async function workspaceRoutes(fastify: FastifyInstance) {
       include: { workspace: true },
     });
 
-    return { workspaces: memberships.map((m) => m.workspace) };
+    return {
+      workspaces: memberships.map((m: { workspace: unknown }) => m.workspace),
+    };
   });
 
   fastify.post('/workspaces', async (request) => {

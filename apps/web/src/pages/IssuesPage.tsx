@@ -18,7 +18,6 @@ interface IssueListItem {
 }
 
 export function IssuesPage() {
-  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
 

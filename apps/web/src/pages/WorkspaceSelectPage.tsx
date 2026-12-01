@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Card, CardHeader, CardTitle, CardContent, Button } from '@cinderpath/ui';
+import { Card, CardHeader, CardTitle, CardContent } from '@cinderpath/ui';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import type { Workspace } from '@cinderpath/domain';
