@@ -13,6 +13,7 @@ import { ProjectPage } from './pages/ProjectPage';
 import { CyclePage } from './pages/CyclePage';
 import { ActivityFeedPage } from './pages/ActivityFeedPage';
 import { NotificationsPage } from './pages/NotificationsPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { Layout } from './components/Layout';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -76,6 +77,7 @@ function AppRoutes() {
         <Route path="cycles/:id" element={<CyclePage />} />
         <Route path="activity" element={<ActivityFeedPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="settings" element={<SettingsPage />} />
       </Route>
     </Routes>
   );
