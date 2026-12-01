@@ -1,0 +1,269 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  passwordHash String   @map("password_hash")
+  avatar       String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  workspaceMemberships WorkspaceMembership[]
+  teamMemberships      TeamMembership[]
+  createdIssues        Issue[]               @relation("CreatedIssues")
+  assignedIssues       Issue[]               @relation("AssignedIssues")
+  comments             Comment[]
+  reactions            Reaction[]
+  activityEvents       ActivityEvent[]
+  notifications        Notification[]
+  savedViews           SavedView[]
+
+  @@map("users")
+}
+
+model Workspace {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  avatar    String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  memberships    WorkspaceMembership[]
+  teams          Team[]
+  labels         Label[]
+  activityEvents ActivityEvent[]
+  savedViews     SavedView[]
+
+  @@map("workspaces")
+}
+
+model WorkspaceMembership {
+  workspaceId String   @map("workspace_id")
+  userId      String   @map("user_id")
+  role        String
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId])
+  @@map("workspace_memberships")
+}
+
+model Team {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  name        String
+  key         String
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  workspace        Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  memberships      TeamMembership[]
+  projects         Project[]
+  cycles           Cycle[]
+  workflowStatuses WorkflowStatus[]
+  issues           Issue[]
+
+  @@unique([workspaceId, key])
+  @@map("teams")
+}
+
+model TeamMembership {
+  teamId    String   @map("team_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, userId])
+  @@map("team_memberships")
+}
+
+model Project {
+  id          String   @id @default(uuid())
+  teamId      String   @map("team_id")
+  name        String
+  description String?
+  status      String   @default("active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  team   Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  issues Issue[]
+
+  @@map("projects")
+}
+
+model Cycle {
+  id        String   @id @default(uuid())
+  teamId    String   @map("team_id")
+  name      String
+  startDate DateTime @map("start_date")
+  endDate   DateTime @map("end_date")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  team   Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  issues Issue[]
+
+  @@map("cycles")
+}
+
+model WorkflowStatus {
+  id        String   @id @default(uuid())
+  teamId    String   @map("team_id")
+  name      String
+  type      String
+  position  Int
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  team   Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  issues Issue[]
+
+  @@map("workflow_statuses")
+}
+
+model Issue {
+  id          String   @id @default(uuid())
+  teamId      String   @map("team_id")
+  number      Int
+  title       String
+  description String?
+  statusId    String   @map("status_id")
+  assigneeId  String?  @map("assignee_id")
+  creatorId   String   @map("creator_id")
+  projectId   String?  @map("project_id")
+  cycleId     String?  @map("cycle_id")
+  priority    Int      @default(0)
+  estimate    Int?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  team           Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  status         WorkflowStatus  @relation(fields: [statusId], references: [id])
+  assignee       User?           @relation("AssignedIssues", fields: [assigneeId], references: [id])
+  creator        User            @relation("CreatedIssues", fields: [creatorId], references: [id])
+  project        Project?        @relation(fields: [projectId], references: [id])
+  cycle          Cycle?          @relation(fields: [cycleId], references: [id])
+  labels         IssueLabel[]
+  comments       Comment[]
+  activityEvents ActivityEvent[]
+  notifications  Notification[]
+
+  @@unique([teamId, number])
+  @@map("issues")
+}
+
+model Label {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  name        String
+  color       String
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  issues    IssueLabel[]
+
+  @@unique([workspaceId, name])
+  @@map("labels")
+}
+
+model IssueLabel {
+  issueId   String   @map("issue_id")
+  labelId   String   @map("label_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  label Label @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([issueId, labelId])
+  @@map("issue_labels")
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  issueId   String   @map("issue_id")
+  userId    String   @map("user_id")
+  content   String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  issue     Issue      @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reactions Reaction[]
+
+  @@map("comments")
+}
+
+model Reaction {
+  id        String   @id @default(uuid())
+  commentId String   @map("comment_id")
+  userId    String   @map("user_id")
+  emoji     String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId, emoji])
+  @@map("reactions")
+}
+
+model ActivityEvent {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  actorId     String   @map("actor_id")
+  issueId     String?  @map("issue_id")
+  eventType   String   @map("event_type")
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor     User      @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  issue     Issue?    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@map("activity_events")
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  issueId   String?   @map("issue_id")
+  eventType String    @map("event_type")
+  metadata  Json      @default("{}")
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  issue Issue? @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model SavedView {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  creatorId   String   @map("creator_id")
+  name        String
+  filters     Json     @default("{}")
+  isShared    Boolean  @default(false) @map("is_shared")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  creator   User      @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@map("saved_views")
+}
