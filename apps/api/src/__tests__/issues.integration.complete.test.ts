@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
-import { build } from '../index';
 import { db } from '../lib/db';
 import type { FastifyInstance } from 'fastify';
 import { hashPassword } from '../lib/auth';
+import fastify from 'fastify';
+import { fastifyPlugin } from '../plugin';
 
 let app: FastifyInstance;
 let testUser: any;
@@ -13,7 +14,7 @@ let testCycle: any;
 let testStatus: any;
 let sessionCookie: string;
 
-async function authenticatedRequest(app: FastifyInstance, cookie: string) {
+function authenticatedRequest(app: FastifyInstance, cookie: string) {
   return {
     get: (url: string) => app.inject({
       method: 'GET',
@@ -45,7 +46,8 @@ async function authenticatedRequest(app: FastifyInstance, cookie: string) {
 }
 
 beforeAll(async () => {
-  app = await build();
+  app = fastify();
+  await app.register(fastifyPlugin);
 
   testUser = await db.user.create({
     data: {
@@ -147,8 +149,7 @@ describe('Issues API Integration - Complete Tests', () => {
   describe('POST /issues - Issue Creation', () => {
     it('should create issue with all fields', async () => {
       const response = await authenticatedRequest(app, sessionCookie)
-        .post('/issues')
-        .send({
+        .post('/issues').send({
           teamId: testTeam.id,
           title: 'Complete feature implementation',
           description: 'Implement user authentication with OAuth',

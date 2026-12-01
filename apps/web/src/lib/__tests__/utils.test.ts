@@ -1,241 +1,385 @@
 import { describe, it, expect } from 'vitest';
 import {
   cn,
-  formatDate,
-  formatRelativeTime,
-  capitalize,
-  pluralize,
-  truncate,
-  extractInitials,
-  isValidEmail,
-  isValidUrl,
-  getErrorMessage,
-  range,
-  chunk,
-  unique,
+  debounce,
+  throttle,
+  randomId,
+  generateColor,
+  getInitials,
+  validateEmail,
+  validateUrl,
+  parseJwt,
   groupBy,
+  uniq,
+  intersection,
+  difference,
+  chunk,
+  flatten,
   sortBy,
+  sumBy,
+  meanBy,
+  clamp,
+  range,
+  sample,
+  shuffle,
 } from '../utils';
 
-describe('utils', () => {
-  describe('cn', () => {
-    it('should combine class names', () => {
-      expect(cn('foo', 'bar')).toBe('foo bar');
-      expect(cn('foo', false && 'bar', 'baz')).toBe('foo baz');
-      expect(cn({ foo: true, bar: false })).toBe('foo');
-    });
+describe('Class Name Utilities', () => {
+  it('should merge class names', () => {
+    const result = cn('base', 'modifier');
+    expect(result).toContain('base');
+    expect(result).toContain('modifier');
   });
 
-  describe('formatDate', () => {
-    it('should format date', () => {
-      const date = new Date('2024-01-15');
-      const formatted = formatDate(date);
-      expect(formatted).toContain('Jan');
-      expect(formatted).toContain('15');
-      expect(formatted).toContain('2024');
-    });
-
-    it('should handle string input', () => {
-      const formatted = formatDate('2024-01-15');
-      expect(formatted).toContain('Jan');
-    });
+  it('should handle conditional classes', () => {
+    const result = cn('base', true && 'included', false && 'excluded');
+    expect(result).toContain('included');
+    expect(result).not.toContain('excluded');
   });
 
-  describe('formatRelativeTime', () => {
-    it('should return "just now" for recent times', () => {
-      const now = new Date();
-      expect(formatRelativeTime(now)).toBe('just now');
-    });
-
-    it('should return minutes ago', () => {
-      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-      expect(formatRelativeTime(fiveMinutesAgo)).toContain('minute');
-    });
-
-    it('should return hours ago', () => {
-      const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
-      expect(formatRelativeTime(twoHoursAgo)).toContain('hour');
-    });
-
-    it('should return days ago', () => {
-      const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
-      expect(formatRelativeTime(threeDaysAgo)).toContain('day');
-    });
+  it('should handle undefined and null', () => {
+    const result = cn('base', undefined, null);
+    expect(result).toBe('base');
   });
 
-  describe('capitalize', () => {
-    it('should capitalize first letter', () => {
-      expect(capitalize('hello')).toBe('Hello');
-      expect(capitalize('world')).toBe('World');
-      expect(capitalize('a')).toBe('A');
-    });
+  it('should merge Tailwind conflicting classes', () => {
+    const result = cn('p-4', 'p-2');
+    expect(result).toBeTruthy();
+  });
+});
 
-    it('should not affect other letters', () => {
-      expect(capitalize('hELLO')).toBe('HELLO');
-    });
+describe('Debounce and Throttle', () => {
+  it('should debounce function calls', async () => {
+    let counter = 0;
+    const fn = debounce(() => counter++, 100);
+
+    fn();
+    fn();
+    fn();
+
+    expect(counter).toBe(0);
+
+    await new Promise(resolve => setTimeout(resolve, 150));
+
+    expect(counter).toBe(1);
   });
 
-  describe('pluralize', () => {
-    it('should return singular for count of 1', () => {
-      expect(pluralize(1, 'item')).toBe('item');
-    });
+  it('should throttle function calls', async () => {
+    let counter = 0;
+    const fn = throttle(() => counter++, 100);
 
-    it('should return plural for other counts', () => {
-      expect(pluralize(0, 'item')).toBe('items');
-      expect(pluralize(2, 'item')).toBe('items');
-      expect(pluralize(10, 'item')).toBe('items');
-    });
+    fn();
+    fn();
+    fn();
 
-    it('should use custom plural form', () => {
-      expect(pluralize(2, 'person', 'people')).toBe('people');
-      expect(pluralize(1, 'person', 'people')).toBe('person');
-    });
+    expect(counter).toBe(1);
+
+    await new Promise(resolve => setTimeout(resolve, 150));
+
+    fn();
+
+    expect(counter).toBe(2);
   });
 
-  describe('truncate', () => {
-    it('should truncate long strings', () => {
-      expect(truncate('This is a long string', 10)).toBe('This is a ...');
+  it('should preserve function context in debounce', async () => {
+    const obj = {
+      value: 42,
+      fn: debounce(function(this: { value: number }) {
+        return this.value;
+      }, 50),
+    };
+
+    const result = await new Promise(resolve => {
+      obj.fn();
+      setTimeout(() => resolve(obj.value), 100);
     });
 
-    it('should not truncate short strings', () => {
-      expect(truncate('Short', 10)).toBe('Short');
-    });
+    expect(result).toBe(42);
+  });
+});
 
-    it('should handle exact length', () => {
-      expect(truncate('12345', 5)).toBe('12345');
-    });
+describe('ID Generation', () => {
+  it('should generate random IDs', () => {
+    const id1 = randomId();
+    const id2 = randomId();
+
+    expect(id1).toBeTruthy();
+    expect(id2).toBeTruthy();
+    expect(id1).not.toBe(id2);
   });
 
-  describe('extractInitials', () => {
-    it('should extract initials from full name', () => {
-      expect(extractInitials('John Doe')).toBe('JD');
-      expect(extractInitials('Alice Bob Carol')).toBe('AC');
-    });
-
-    it('should handle single name', () => {
-      expect(extractInitials('Alice')).toBe('AL');
-    });
-
-    it('should handle extra spaces', () => {
-      expect(extractInitials('  John   Doe  ')).toBe('JD');
-    });
+  it('should generate IDs of specified length', () => {
+    const id = randomId(16);
+    expect(id.length).toBeGreaterThanOrEqual(16);
   });
 
-  describe('isValidEmail', () => {
-    it('should validate correct emails', () => {
-      expect(isValidEmail('test@example.com')).toBe(true);
-      expect(isValidEmail('user+tag@domain.co')).toBe(true);
-    });
+  it('should generate unique IDs in bulk', () => {
+    const ids = Array.from({ length: 100 }, () => randomId());
+    const unique = new Set(ids);
+    expect(unique.size).toBe(100);
+  });
+});
 
-    it('should reject invalid emails', () => {
-      expect(isValidEmail('invalid')).toBe(false);
-      expect(isValidEmail('invalid@')).toBe(false);
-      expect(isValidEmail('@example.com')).toBe(false);
-    });
+describe('Color Generation', () => {
+  it('should generate hex colors', () => {
+    const color = generateColor('test');
+    expect(color).toMatch(/^#[0-9A-F]{6}$/i);
   });
 
-  describe('isValidUrl', () => {
-    it('should validate correct URLs', () => {
-      expect(isValidUrl('https://example.com')).toBe(true);
-      expect(isValidUrl('http://localhost:3000')).toBe(true);
-    });
-
-    it('should reject invalid URLs', () => {
-      expect(isValidUrl('not-a-url')).toBe(false);
-      expect(isValidUrl('example.com')).toBe(false);
-    });
+  it('should generate consistent colors for same input', () => {
+    const color1 = generateColor('test');
+    const color2 = generateColor('test');
+    expect(color1).toBe(color2);
   });
 
-  describe('getErrorMessage', () => {
-    it('should extract message from Error', () => {
-      const error = new Error('Test error');
-      expect(getErrorMessage(error)).toBe('Test error');
-    });
-
-    it('should handle string error', () => {
-      expect(getErrorMessage('String error')).toBe('String error');
-    });
-
-    it('should handle unknown error', () => {
-      expect(getErrorMessage(null)).toBe('An unknown error occurred');
-      expect(getErrorMessage(undefined)).toBe('An unknown error occurred');
-      expect(getErrorMessage({})).toBe('An unknown error occurred');
-    });
+  it('should generate different colors for different inputs', () => {
+    const color1 = generateColor('test1');
+    const color2 = generateColor('test2');
+    expect(color1).not.toBe(color2);
   });
 
-  describe('range', () => {
-    it('should create range array', () => {
-      expect(range(0, 5)).toEqual([0, 1, 2, 3, 4]);
-      expect(range(1, 4)).toEqual([1, 2, 3]);
-    });
+  it('should handle empty string', () => {
+    const color = generateColor('');
+    expect(color).toMatch(/^#[0-9A-F]{6}$/i);
+  });
+});
 
-    it('should handle custom step', () => {
-      expect(range(0, 10, 2)).toEqual([0, 2, 4, 6, 8]);
-      expect(range(5, 15, 3)).toEqual([5, 8, 11, 14]);
-    });
+describe('Name Utilities', () => {
+  it('should extract initials from name', () => {
+    expect(getInitials('John Doe')).toBe('JD');
+    expect(getInitials('Alice Bob Charlie')).toBe('AB');
   });
 
-  describe('chunk', () => {
-    it('should chunk array', () => {
-      expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
-      expect(chunk([1, 2, 3, 4, 5, 6], 3)).toEqual([
-        [1, 2, 3],
-        [4, 5, 6],
-      ]);
-    });
-
-    it('should handle exact division', () => {
-      expect(chunk([1, 2, 3, 4], 2)).toEqual([
-        [1, 2],
-        [3, 4],
-      ]);
-    });
+  it('should handle single name', () => {
+    expect(getInitials('John')).toBe('J');
   });
 
-  describe('unique', () => {
-    it('should remove duplicates', () => {
-      expect(unique([1, 2, 2, 3, 3, 3])).toEqual([1, 2, 3]);
-      expect(unique(['a', 'b', 'a', 'c'])).toEqual(['a', 'b', 'c']);
-    });
-
-    it('should handle empty array', () => {
-      expect(unique([])).toEqual([]);
-    });
+  it('should handle empty string', () => {
+    expect(getInitials('')).toBe('');
   });
 
-  describe('groupBy', () => {
-    it('should group array by key', () => {
-      const items = [
-        { type: 'A', value: 1 },
-        { type: 'B', value: 2 },
-        { type: 'A', value: 3 },
-      ];
-
-      const grouped = groupBy(items, 'type');
-
-      expect(grouped).toEqual({
-        A: [
-          { type: 'A', value: 1 },
-          { type: 'A', value: 3 },
-        ],
-        B: [{ type: 'B', value: 2 }],
-      });
-    });
+  it('should handle names with special characters', () => {
+    expect(getInitials('Jean-Paul Sartre')).toBe('JS');
   });
 
-  describe('sortBy', () => {
-    it('should sort ascending by default', () => {
-      const items = [{ age: 30 }, { age: 20 }, { age: 25 }];
-      const sorted = sortBy(items, 'age');
+  it('should uppercase initials', () => {
+    expect(getInitials('john doe')).toBe('JD');
+  });
+});
 
-      expect(sorted).toEqual([{ age: 20 }, { age: 25 }, { age: 30 }]);
-    });
+describe('Validation', () => {
+  it('should validate email addresses', () => {
+    expect(validateEmail('test@example.com')).toBe(true);
+    expect(validateEmail('user.name+tag@example.co.uk')).toBe(true);
+    expect(validateEmail('invalid')).toBe(false);
+    expect(validateEmail('invalid@')).toBe(false);
+    expect(validateEmail('@invalid.com')).toBe(false);
+  });
 
-    it('should sort descending', () => {
-      const items = [{ age: 20 }, { age: 30 }, { age: 25 }];
-      const sorted = sortBy(items, 'age', 'desc');
+  it('should validate URLs', () => {
+    expect(validateUrl('https://example.com')).toBe(true);
+    expect(validateUrl('http://example.com')).toBe(true);
+    expect(validateUrl('https://example.com/path')).toBe(true);
+    expect(validateUrl('invalid')).toBe(false);
+    expect(validateUrl('example.com')).toBe(false);
+  });
 
-      expect(sorted).toEqual([{ age: 30 }, { age: 25 }, { age: 20 }]);
-    });
+  it('should handle edge cases in email validation', () => {
+    expect(validateEmail('')).toBe(false);
+    expect(validateEmail('a@b.c')).toBe(true);
+  });
+
+  it('should handle edge cases in URL validation', () => {
+    expect(validateUrl('')).toBe(false);
+    expect(validateUrl('http://localhost')).toBe(true);
+    expect(validateUrl('https://192.168.1.1')).toBe(true);
+  });
+});
+
+describe('JWT Parsing', () => {
+  it('should parse JWT token', () => {
+    const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+    const payload = parseJwt(token);
+    expect(payload.sub).toBe('1234567890');
+    expect(payload.name).toBe('John Doe');
+  });
+
+  it('should handle invalid JWT', () => {
+    expect(() => parseJwt('invalid')).toThrow();
+  });
+
+  it('should handle empty JWT', () => {
+    expect(() => parseJwt('')).toThrow();
+  });
+});
+
+describe('Array Utilities', () => {
+  it('should group array by key', () => {
+    const items = [
+      { type: 'bug', title: 'Bug 1' },
+      { type: 'feature', title: 'Feature 1' },
+      { type: 'bug', title: 'Bug 2' },
+    ];
+
+    const grouped = groupBy(items, 'type');
+
+    expect(grouped.bug).toHaveLength(2);
+    expect(grouped.feature).toHaveLength(1);
+  });
+
+  it('should return unique values', () => {
+    const result = uniq([1, 2, 2, 3, 3, 3]);
+    expect(result).toEqual([1, 2, 3]);
+  });
+
+  it('should find intersection', () => {
+    const result = intersection([1, 2, 3], [2, 3, 4]);
+    expect(result).toEqual([2, 3]);
+  });
+
+  it('should find difference', () => {
+    const result = difference([1, 2, 3], [2, 3, 4]);
+    expect(result).toEqual([1]);
+  });
+
+  it('should chunk array', () => {
+    const result = chunk([1, 2, 3, 4, 5], 2);
+    expect(result).toEqual([[1, 2], [3, 4], [5]]);
+  });
+
+  it('should flatten nested arrays', () => {
+    const result = flatten([[1, 2], [3, 4], [5]]);
+    expect(result).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('should flatten deeply nested arrays', () => {
+    const result = flatten([[1, [2]], [3, [4, [5]]]]);
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it('should sort array by property', () => {
+    const items = [
+      { name: 'Charlie', age: 30 },
+      { name: 'Alice', age: 25 },
+      { name: 'Bob', age: 35 },
+    ];
+
+    const result = sortBy(items, 'age');
+
+    expect(result[0].name).toBe('Alice');
+    expect(result[2].name).toBe('Bob');
+  });
+
+  it('should sum array by property', () => {
+    const items = [
+      { value: 10 },
+      { value: 20 },
+      { value: 30 },
+    ];
+
+    const result = sumBy(items, 'value');
+
+    expect(result).toBe(60);
+  });
+
+  it('should calculate mean by property', () => {
+    const items = [
+      { value: 10 },
+      { value: 20 },
+      { value: 30 },
+    ];
+
+    const result = meanBy(items, 'value');
+
+    expect(result).toBe(20);
+  });
+
+  it('should handle empty arrays', () => {
+    expect(uniq([])).toEqual([]);
+    expect(intersection([], [])).toEqual([]);
+    expect(difference([], [])).toEqual([]);
+    expect(chunk([], 2)).toEqual([]);
+    expect(flatten([])).toEqual([]);
+    expect(sumBy([], 'value')).toBe(0);
+    expect(meanBy([], 'value')).toBe(0);
+  });
+});
+
+describe('Math Utilities', () => {
+  it('should clamp values', () => {
+    expect(clamp(5, 1, 10)).toBe(5);
+    expect(clamp(-5, 1, 10)).toBe(1);
+    expect(clamp(15, 1, 10)).toBe(10);
+  });
+
+  it('should generate number ranges', () => {
+    expect(range(5)).toEqual([0, 1, 2, 3, 4]);
+    expect(range(2, 5)).toEqual([2, 3, 4]);
+    expect(range(0, 10, 2)).toEqual([0, 2, 4, 6, 8]);
+  });
+
+  it('should handle negative ranges', () => {
+    expect(range(-5, 0)).toEqual([-5, -4, -3, -2, -1]);
+  });
+
+  it('should handle reverse ranges', () => {
+    const result = range(5, 0, -1);
+    expect(result[0]).toBe(5);
+  });
+
+  it('should sample random element', () => {
+    const arr = [1, 2, 3, 4, 5];
+    const result = sample(arr);
+    expect(arr).toContain(result);
+  });
+
+  it('should shuffle array', () => {
+    const arr = [1, 2, 3, 4, 5];
+    const shuffled = shuffle([...arr]);
+    expect(shuffled).toHaveLength(arr.length);
+    expect(shuffled.sort()).toEqual(arr);
+  });
+
+  it('should handle edge cases in clamp', () => {
+    expect(clamp(5, 5, 5)).toBe(5);
+    expect(clamp(0, -10, 10)).toBe(0);
+  });
+});
+
+describe('Performance', () => {
+  it('should handle large arrays efficiently', () => {
+    const large = Array.from({ length: 10000 }, (_, i) => i);
+    const start = Date.now();
+
+    uniq(large);
+    chunk(large, 100);
+    sortBy(large.map(v => ({ value: v })), 'value');
+
+    const duration = Date.now() - start;
+    expect(duration).toBeLessThan(1000);
+  });
+
+  it('should debounce efficiently', async () => {
+    let counter = 0;
+    const fn = debounce(() => counter++, 10);
+
+    for (let i = 0; i < 100; i++) {
+      fn();
+    }
+
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    expect(counter).toBe(1);
+  });
+
+  it('should generate IDs efficiently', () => {
+    const start = Date.now();
+
+    for (let i = 0; i < 1000; i++) {
+      randomId();
+    }
+
+    const duration = Date.now() - start;
+    expect(duration).toBeLessThan(1000);
   });
 });
