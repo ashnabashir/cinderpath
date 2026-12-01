@@ -15,6 +15,9 @@ import { commentRoutes } from './routes/comments.js';
 import { labelRoutes } from './routes/labels.js';
 import { notificationRoutes } from './routes/notifications.js';
 import { savedViewRoutes } from './routes/saved-views.js';
+import { activityRoutes } from './routes/activity.js';
+import { searchRoutes } from './routes/search.js';
+import { metricsRoutes } from './routes/metrics.js';
 import { setupWebSocket } from './lib/websocket.js';
 
 declare module 'fastify' {
@@ -59,6 +62,9 @@ await fastify.register(commentRoutes);
 await fastify.register(labelRoutes);
 await fastify.register(notificationRoutes);
 await fastify.register(savedViewRoutes);
+await fastify.register(activityRoutes);
+await fastify.register(searchRoutes);
+await fastify.register(metricsRoutes);
 
 fastify.setErrorHandler((error, request, reply) => {
   request.log.error(error);

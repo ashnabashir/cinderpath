@@ -1,10 +1,15 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { Button } from '@cinderpath/ui';
 import { useAuth } from '../lib/auth';
+import { CommandPalette, useCommandPalette } from './CommandPalette';
+import { useGlobalShortcuts } from './KeyboardShortcuts';
 
 export function Layout() {
   const { user, logout } = useAuth();
   const location = useLocation();
+  const { isOpen, open, close } = useCommandPalette();
+  
+  useGlobalShortcuts();
 
   const isActive = (path: string) => location.pathname === path;
 
@@ -68,6 +73,13 @@ export function Layout() {
           </nav>
         </div>
         <div className="ml-auto flex items-center gap-3">
+          <button
+            onClick={open}
+            className="flex items-center gap-2 rounded-md border border-border bg-surface-base px-3 py-1.5 text-sm text-text-tertiary hover:bg-surface-hover"
+          >
+            <span>Search</span>
+            <kbd className="rounded bg-surface-hover px-1.5 py-0.5 font-mono text-xs">⌘K</kbd>
+          </button>
           <span className="text-sm text-text-secondary">{user?.name}</span>
           <Button variant="ghost" size="sm" onClick={() => logout()}>
             Sign out
@@ -77,6 +89,7 @@ export function Layout() {
       <main className="flex-1 overflow-auto">
         <Outlet />
       </main>
+      <CommandPalette isOpen={isOpen} onClose={close} />
     </div>
   );
 }
