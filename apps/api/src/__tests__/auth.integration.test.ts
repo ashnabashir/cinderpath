@@ -40,6 +40,13 @@ describe('Auth API Integration', () => {
       const body = JSON.parse(response.body);
       expect(body.user).toBeDefined();
       expect(body.user.email).toBe(`test${timestamp}@example.com`);
+      expect(body.user.name).toBe('Test User');
+      expect(body.user.id).toBeDefined();
+      expect(body.user.avatar).toBeNull();
+      
+      const cookie = response.headers['set-cookie'];
+      expect(cookie).toBeDefined();
+      expect(cookie).toContain('sessionId');
     });
 
     it('should reject registration with existing email', async () => {

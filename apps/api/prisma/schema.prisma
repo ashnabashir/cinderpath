@@ -25,6 +25,9 @@ model User {
   activityEvents       ActivityEvent[]
   notifications        Notification[]
   savedViews           SavedView[]
+  uploadedAttachments  Attachment[]          @relation("UploadedAttachments")
+  escalationPolicies   SLAPolicy[]           @relation("EscalationPolicies")
+  auditLogs            AuditLog[]            @relation("AuditLogs")
 
   @@map("users")
 }
@@ -37,11 +40,14 @@ model Workspace {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  memberships    WorkspaceMembership[]
-  teams          Team[]
-  labels         Label[]
-  activityEvents ActivityEvent[]
-  savedViews     SavedView[]
+  memberships      WorkspaceMembership[]
+  teams            Team[]
+  labels           Label[]
+  activityEvents   ActivityEvent[]
+  savedViews       SavedView[]
+  slaPolicies      SLAPolicy[]
+  automationRules  AutomationRule[]
+  auditLogs        AuditLog[]
 
   @@map("workspaces")
 }
@@ -67,12 +73,13 @@ model Team {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  workspace        Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace        Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   memberships      TeamMembership[]
   projects         Project[]
   cycles           Cycle[]
   workflowStatuses WorkflowStatus[]
   issues           Issue[]
+  automationRules  AutomationRule[]
 
   @@unique([workspaceId, key])
   @@map("teams")
@@ -151,16 +158,19 @@ model Issue {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  team           Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  status         WorkflowStatus  @relation(fields: [statusId], references: [id])
-  assignee       User?           @relation("AssignedIssues", fields: [assigneeId], references: [id])
-  creator        User            @relation("CreatedIssues", fields: [creatorId], references: [id])
-  project        Project?        @relation(fields: [projectId], references: [id])
-  cycle          Cycle?          @relation(fields: [cycleId], references: [id])
-  labels         IssueLabel[]
-  comments       Comment[]
-  activityEvents ActivityEvent[]
-  notifications  Notification[]
+  team                 Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  status               WorkflowStatus        @relation(fields: [statusId], references: [id])
+  assignee             User?                 @relation("AssignedIssues", fields: [assigneeId], references: [id])
+  creator              User                  @relation("CreatedIssues", fields: [creatorId], references: [id])
+  project              Project?              @relation(fields: [projectId], references: [id])
+  cycle                Cycle?                @relation(fields: [cycleId], references: [id])
+  labels               IssueLabel[]
+  comments             Comment[]
+  activityEvents       ActivityEvent[]
+  notifications        Notification[]
+  attachments          Attachment[]
+  slaViolations        SLAViolation[]
+  automationExecutions AutomationExecution[]
 
   @@unique([teamId, number])
   @@map("issues")
@@ -266,4 +276,125 @@ model SavedView {
   creator   User      @relation(fields: [creatorId], references: [id], onDelete: Cascade)
 
   @@map("saved_views")
+}
+
+model Attachment {
+  id             String   @id @default(uuid())
+  issueId        String   @map("issue_id")
+  uploadedById   String   @map("uploaded_by_id")
+  filename       String
+  mimeType       String   @map("mime_type")
+  size           Int
+  storedFilename String   @map("stored_filename")
+  filepath       String
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  issue      Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  uploadedBy User  @relation("UploadedAttachments", fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  @@index([issueId])
+  @@index([uploadedById])
+  @@map("attachments")
+}
+
+model SLAPolicy {
+  id                    String   @id @default(uuid())
+  workspaceId           String   @map("workspace_id")
+  name                  String
+  priority              Int
+  responseTimeMinutes   Int      @map("response_time_minutes")
+  resolutionTimeMinutes Int      @map("resolution_time_minutes")
+  escalationEnabled     Boolean  @default(false) @map("escalation_enabled")
+  escalationTimeMinutes Int?     @map("escalation_time_minutes")
+  escalationAssigneeId  String?  @map("escalation_assignee_id")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  workspace          Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  escalationAssignee User?          @relation("EscalationPolicies", fields: [escalationAssigneeId], references: [id], onDelete: SetNull)
+  violations         SLAViolation[]
+
+  @@index([workspaceId])
+  @@index([priority])
+  @@map("sla_policies")
+}
+
+model SLAViolation {
+  id            String    @id @default(uuid())
+  issueId       String    @map("issue_id")
+  policyId      String    @map("policy_id")
+  violationType String    @map("violation_type")
+  expectedAt    DateTime  @map("expected_at")
+  actualAt      DateTime? @map("actual_at")
+  escalated     Boolean   @default(false)
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  issue  Issue     @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  policy SLAPolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+
+  @@index([issueId])
+  @@index([policyId])
+  @@map("sla_violations")
+}
+
+model AutomationRule {
+  id                String   @id @default(uuid())
+  workspaceId       String   @map("workspace_id")
+  teamId            String?  @map("team_id")
+  name              String
+  enabled           Boolean  @default(true)
+  triggerType       String   @map("trigger_type")
+  triggerConditions Json     @map("trigger_conditions") @default("{}")
+  actions           Json     @default("[]")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  workspace  Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  team       Team?                 @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  executions AutomationExecution[]
+
+  @@index([workspaceId])
+  @@index([teamId])
+  @@map("automation_rules")
+}
+
+model AutomationExecution {
+  id              String   @id @default(uuid())
+  ruleId          String   @map("rule_id")
+  issueId         String   @map("issue_id")
+  success         Boolean
+  error           String?
+  actionsExecuted Int      @map("actions_executed")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  rule  AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  issue Issue          @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@index([ruleId])
+  @@index([issueId])
+  @@map("automation_executions")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  userId      String   @map("user_id")
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String   @map("entity_id")
+  changes     Json     @default("{}")
+  ipAddress   String?  @map("ip_address")
+  userAgent   String?  @map("user_agent")
+  metadata    Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation("AuditLogs", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
 }
